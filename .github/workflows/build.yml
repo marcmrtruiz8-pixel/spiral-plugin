@@ -70,7 +70,7 @@ jobs:
           chmod +x installer/build_pkg.sh
           installer/build_pkg.sh "$AU" "$VST3" "$VERSION"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: Spiral-${{ env.VERSION }}-pkg
           path: dist/Spiral.pkg
