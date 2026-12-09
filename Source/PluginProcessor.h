@@ -3,6 +3,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "SpiralDSP.h"
 #include "XPad.h"
+#include "Presets.h"
 
 namespace ParamID
 {
@@ -61,6 +62,7 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     juce::AudioProcessorValueTreeState apvts;
+    PresetManager presets { *this };
 
     // Sets a parameter from the message thread as one host gesture.
     void setParam (const char* id, float plainValue);

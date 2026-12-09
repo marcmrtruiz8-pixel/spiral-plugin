@@ -34,6 +34,11 @@ jobs:
           clang++ -O1 -std=c++17 tests/xpad_test.cpp -o /tmp/xpt
           /tmp/xpt /tmp/xpad_ref.txt
 
+      - name: CPU test (engine must stay under 5 % of one core)
+        run: |
+          clang++ -O2 -std=c++17 tests/bench.cpp -o /tmp/bench
+          /tmp/bench
+
       - name: Cache JUCE
         uses: actions/cache@v5
         with:
@@ -65,11 +70,11 @@ jobs:
           auval -a | grep -i spiral
           auval -strict -v aufx Sprl Marc
 
-      - name: pluginval (VST3, strictness 5)
+      - name: pluginval (VST3, strictness 10)
         run: |
           curl -sSL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip
           unzip -q pluginval.zip
-          ./pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --skip-gui-tests --timeout-ms 600000 --validate "$VST3"
+          ./pluginval.app/Contents/MacOS/pluginval --strictness-level 10 --skip-gui-tests --timeout-ms 600000 --validate "$VST3"
 
       - name: Build Spiral.pkg
         run: |

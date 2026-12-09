@@ -84,6 +84,7 @@ SpiralProcessor::SpiralProcessor()
             r (ParamID::glide), r (ParamID::tail), r (ParamID::diffusion),
             r (ParamID::colour), r (ParamID::width), r (ParamID::volume),
             r (ParamID::snap), r (ParamID::padLayout), r (ParamID::xpadTouch), r (ParamID::xpadPos) };
+    presets.initialiseIfNeeded();
 }
 
 SpiralProcessor::~SpiralProcessor()
@@ -219,6 +220,7 @@ void SpiralProcessor::setStateInformation (const void* data, int sizeInBytes)
             auto touch = state.getChildWithProperty ("id", ParamID::xpadTouch);
             if (touch.isValid()) touch.setProperty ("value", 0.0f, nullptr);
             apvts.replaceState (state);
+            presets.initialiseIfNeeded();
         }
 }
 

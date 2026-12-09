@@ -43,6 +43,7 @@ juce_add_plugin(Spiral
 target_sources(Spiral PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
+    Source/Presets.cpp
     Source/UI/Widgets.cpp)
 
 # Michroma + Manrope (SIL Open Font License), embedded in the plugin

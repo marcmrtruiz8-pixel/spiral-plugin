@@ -280,6 +280,13 @@ void XPadStrip::mouseUp (const juce::MouseEvent&)
     pos->endChangeGesture();
 }
 
+void XPadStrip::refreshIfChanged()
+{
+    const auto st = juce::String (proc.activePad.load()) + "|" + juce::String (touch->getValue()) + "|" + juce::String (pos->getValue())
+                  + "|" + juce::String (proc.apvts.getRawParameterValue (ParamID::padLayout)->load()) + "|" + juce::String (proc.hostBpm.load(), 2);
+    if (st != lastState) { lastState = st; repaint(); }
+}
+
 void XPadStrip::paint (juce::Graphics& g)
 {
     auto& look = lookOf (*this);
@@ -459,7 +466,13 @@ void Vortex::timerCallback()
     if (std::abs (st) < 0.05) st = 0.0;
     status = "pitch " + juce::String (st >= 0 ? "+" : "") + juce::String (st, 1) + " st" + dot + state + dot + juce::String ((int) echoes.size()) + " echoes";
 
-    repaint();
+    // Nothing moves on an idle screen: skip the repaint (saves CPU when the effect is off).
+    const auto signature = beatText + msText + status + juce::String (param (ParamID::width)) + juce::String (param (ParamID::mid));
+    if (! echoes.empty() || signature != lastSignature)
+    {
+        lastSignature = signature;
+        repaint();
+    }
 }
 
 void Vortex::paint (juce::Graphics& g)

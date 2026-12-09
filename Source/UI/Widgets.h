@@ -72,8 +72,10 @@ public:
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
     float labelHeight = 13.0f;
+    void refreshIfChanged();   // repaint only when something it shows has changed
 
 private:
+    juce::String lastState;
     void setPos (const juce::MouseEvent&);
     SpiralProcessor& proc;
     juce::RangedAudioParameter* pos;
@@ -116,7 +118,7 @@ private:
     double visMs = 242, visRate = 1, visLvl = 0, visWet = 0, phase = 0, lastSpawn = 0, spin = 0;
     double lastTime = 0;
     bool compact = false;
-    juce::String beatText, msText, status;
+    juce::String beatText, msText, status, lastSignature;
 };
 
 } // namespace spiral::ui
