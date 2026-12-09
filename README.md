@@ -6,7 +6,7 @@ An effect plugin for Ableton Live (macOS, AU + VST3, universal Apple Silicon / I
 
 1. Download `Spiral.pkg` from the latest [Release](../../releases/latest) and open it.
 2. Because it isn't signed, macOS blocks it the first time: *System Settings → Privacy & Security → Open Anyway*.
-3. In Ableton: *Plug-Ins → Audio Units → Marc → Spiral* (or VST3). If it doesn't show up: *Settings → Plug-Ins → Rescan*.
+3. In Ableton: *Plug-Ins → Audio Units → Spiral → Spiral* (or VST3). If it doesn't show up: *Settings → Plug-Ins → Rescan*.
 
 Uninstall: *Applications → Spiral → Uninstall Spiral*.
 

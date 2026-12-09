@@ -24,7 +24,7 @@ else()
 endif()
 
 juce_add_plugin(Spiral
-    COMPANY_NAME "Marc"
+    COMPANY_NAME "Spiral"
     BUNDLE_ID "com.marc.spiral"
     PLUGIN_MANUFACTURER_CODE Marc
     PLUGIN_CODE Sprl
