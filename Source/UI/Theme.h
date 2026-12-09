@@ -14,12 +14,13 @@ struct Theme
     juce::Colour onColour, onInk, freeze, freezeInk;
     juce::Colour knobBody, knobTrack, knobCap, knobCapEdge, knobPointer;
     juce::Colour padBg, padLine, screen, valueBg;
+    bool sketch = false;   // the plain "not designed yet" look: square, black and white, Arial
 };
 
 inline const Theme& theme (int index)
 {
     using C = juce::Colour;
-    static const Theme themes[3] = {
+    static const Theme themes[4] = {
         { "Booth",
           C (0xff0b0c0e), C (0xff121418), C (0xff16181c), C (0xff1e2126), C (0xff2c3037), C (0xff4a505a), C (0xffefede8), C (0xffa0a5ad),
           C (0xffffd400), C (0xff1f1a00), C (0xffc9a93a),
@@ -38,8 +39,14 @@ inline const Theme& theme (int index)
           C (0xffe0337a), C (0xffffffff), C (0xffe9f4ff), C (0xff0b1a28),
           C (0xff0a1020), C (0xff24304d), C (0xff1c2742), C (0xff33436a), C (0xffffffff),
           C (0xff0e1629), C (0xff1f2a45), C (0xff000000), C (0xff081020) },
+        { "Sketch",
+          C (0xffffffff), C (0xffffffff), C (0xffffffff), C (0xffffffff), C (0xff000000), C (0xff555555), C (0xff000000), C (0xff222222),
+          C (0xff000000), C (0xffffffff), C (0xff555555),
+          C (0xff000000), C (0xffffffff), C (0xff000000), C (0xffffffff),
+          C (0xffffffff), C (0xff000000), C (0xffffffff), C (0xff000000), C (0xff000000),
+          C (0xffffffff), C (0xff000000), C (0xff000000), C (0xffffffff), true },
     };
-    return themes[juce::jlimit (0, 2, index)];
+    return themes[juce::jlimit (0, 3, index)];
 }
 
 // Michroma (displays, titles) + Manrope (text), embedded in the plugin.

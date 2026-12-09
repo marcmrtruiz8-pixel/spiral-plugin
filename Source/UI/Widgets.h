@@ -15,6 +15,10 @@ public:
     void setTheme (int index);
     const Theme& t() const { return *current; }
     const Fonts& fonts() const { return *fontsPtr; }
+    bool sketch() const { return current->sketch; }
+    float rad (float r) const { return current->sketch ? 0.0f : r; }        // corner radius for this look
+    juce::Font text (float h, int weight = 400) const;                      // UI text for this look
+    juce::Font display (float h) const;                                     // values / titles for this look
 
     void drawRotarySlider (juce::Graphics&, int x, int y, int w, int h, float pos,
                            float start, float end, juce::Slider&) override;

@@ -30,7 +30,7 @@ Uninstall: *Applications → Spiral → Uninstall Spiral*.
   - *Volume*: output volume.
 - **Exact values**: click the value box of any knob, type the value and press Enter. Double-click a knob to reset it to its default. Shift + drag for finer control.
 - **Presets**: menu in the top bar (◀ ▶, Save, Save as, Rename, Delete). Your presets are saved in `~/Library/Audio/Presets/Spiral`.
-- **Interface**: the menu in the top-right corner picks the layout (A Classic, B X-Pad on top, C Screen in the centre), the theme (Booth, Daylight, Midnight) and the size (75–200 %).
+- **Interface**: a plain black-and-white sketch look (square edges, simple controls) so the visual design is still open; only the Vortex screen keeps its LED look. The menu in the top-right corner picks the layout (A Classic, B X-Pad on top, C Screen in the centre) and the size (75–200 %).
 - **Rearranging the interface**: with the padlock open you can move blocks and resize them; *Reset layout* restores the factory layout.
 - **MIDI**: every parameter can be mapped with Cmd+M in Ableton, including *X-Pad position* and *X-Pad touch*.
 
@@ -53,7 +53,7 @@ Everything is built on GitHub Actions (`.github/workflows/build.yml`) on a macOS
 - `Source/XPad.h`: X-Pad maths and rules.
 - `Source/Presets.*`: factory and user presets.
 - `Source/PluginProcessor.*`: parameters, Ableton tempo and state.
-- `Source/PluginEditor.*`, `Source/UI/*`: interface (modules, themes, Vortex).
-- `Resources/fonts`: Michroma and Manrope (SIL Open Font License).
+- `Source/PluginEditor.*`, `Source/UI/*`: interface (modules, sketch look, Vortex).
+- `Resources/fonts`: Michroma (used by the Vortex screen) and Manrope (SIL Open Font License).
 - `installer/`: installer and uninstaller.
 - `tests/`: parity, X-Pad and CPU tests.

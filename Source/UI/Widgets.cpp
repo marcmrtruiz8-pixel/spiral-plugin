@@ -41,6 +41,20 @@ juce::Font Fonts::text (float h, int weight) const
 }
 
 //==============================================================================
+juce::Font SpiralLook::text (float h, int weight) const
+{
+    if (current->sketch)
+        return juce::Font (juce::FontOptions ("Arial", h, weight >= 600 ? juce::Font::bold : juce::Font::plain));
+    return fontsPtr->text (h, weight);
+}
+
+juce::Font SpiralLook::display (float h) const
+{
+    if (current->sketch)
+        return juce::Font (juce::FontOptions ("Arial", h * 1.05f, juce::Font::plain));
+    return fontsPtr->display (h);
+}
+
 SpiralLook::SpiralLook()
 {
     if (auto tf = fontsPtr->manropeRegular()) setDefaultSansSerifTypeface (tf);
@@ -51,6 +65,8 @@ void SpiralLook::setTheme (int index)
 {
     current = &theme (index);
     const auto& c = *current;
+    if (c.sketch) { setDefaultSansSerifTypeface ({}); setDefaultSansSerifTypefaceName ("Arial"); }
+    else if (auto tf = fontsPtr->manropeRegular()) setDefaultSansSerifTypeface (tf);
     setColourScheme ({ c.bg, c.panel, c.panel, c.edge, c.ink, c.edge, c.ink, c.accent, c.ink });
     setColour (juce::Slider::textBoxTextColourId, c.accent);
     setColour (juce::Slider::textBoxOutlineColourId, c.edge);
@@ -90,6 +106,18 @@ void SpiralLook::drawRotarySlider (juce::Graphics& g, int x, int y, int w, int h
     const float s = size / 100.0f;                      // the design draws knobs in a 100 x 100 box
     const float a = start + pos * (end - start);
 
+    if (c.sketch)
+    {
+        // a plain circle with a line, like a pencil sketch
+        const auto circle = juce::Rectangle<float> (84 * s, 84 * s).withCentre (ctr);
+        g.setColour (c.knobBody);
+        g.fillEllipse (circle);
+        g.setColour (c.knobCapEdge);
+        g.drawEllipse (circle, juce::jmax (1.0f, 1.2f * s));
+        g.drawLine (ctr.x, ctr.y, ctr.x + std::sin (a) * 36 * s, ctr.y - std::cos (a) * 36 * s, juce::jmax (1.5f, 2.5f * s));
+        return;
+    }
+
     g.setColour (c.knobBody);
     g.fillEllipse (juce::Rectangle<float> (80 * s, 80 * s).withCentre (ctr));
     g.setColour (c.knobCapEdge.withAlpha (0.6f));
@@ -122,7 +150,7 @@ juce::Label* SpiralLook::createSliderTextBox (juce::Slider& s)
 juce::Font SpiralLook::getLabelFont (juce::Label& l)
 {
     if (dynamic_cast<juce::Slider*> (l.getParentComponent()) != nullptr)
-        return fontsPtr->display (juce::jlimit (9.0f, 14.0f, l.getHeight() * 0.46f));
+        return display (juce::jlimit (9.0f, 14.0f, l.getHeight() * 0.46f));
     return LookAndFeel_V4::getLabelFont (l);
 }
 
@@ -132,9 +160,9 @@ void SpiralLook::drawLabel (juce::Graphics& g, juce::Label& l)
     {
         auto r = l.getLocalBounds().toFloat().reduced (0.5f);
         g.setColour (current->valueBg);
-        g.fillRoundedRectangle (r, 5.0f);
+        g.fillRoundedRectangle (r, rad (5.0f));
         g.setColour (current->edge);
-        g.drawRoundedRectangle (r, 5.0f, 1.0f);
+        g.drawRoundedRectangle (r, rad (5.0f), 1.0f);
         g.setColour (current->accent);
         g.setFont (getLabelFont (l));
         g.drawFittedText (l.getText(), l.getLocalBounds().reduced (3, 0), juce::Justification::centred, 1, 0.8f);
@@ -147,19 +175,19 @@ void SpiralLook::drawButtonBackground (juce::Graphics& g, juce::Button& b, const
 {
     auto r = b.getLocalBounds().toFloat().reduced (0.5f);
     g.setColour (down ? base.brighter (0.1f) : base);
-    g.fillRoundedRectangle (r, 7.0f);
+    g.fillRoundedRectangle (r, rad (7.0f));
     g.setColour (over ? current->edgeHover : current->edge);
-    g.drawRoundedRectangle (r, 7.0f, 1.0f);
+    g.drawRoundedRectangle (r, rad (7.0f), 1.0f);
 }
 
 juce::Font SpiralLook::getTextButtonFont (juce::TextButton&, int h)
 {
-    return fontsPtr->text (juce::jmin (14.0f, h * 0.44f), 600);
+    return text (juce::jmin (14.0f, h * 0.44f), 600);
 }
 
 juce::Font SpiralLook::getPopupMenuFont()
 {
-    return fontsPtr->text (15.0f, 600);
+    return text (15.0f, 600);
 }
 
 //==============================================================================
@@ -181,7 +209,7 @@ void Pill::paintButton (juce::Graphics& g, bool over, bool down)
     if (down) fill = fill.brighter (0.08f);
     if (! isEnabled()) textCol = c.dim.withAlpha (0.6f);
 
-    const float rad = style == Style::onOff ? 12.0f : 8.0f;
+    const float rad = look.rad (style == Style::onOff ? 12.0f : 8.0f);
     juce::Path p;
     const bool left = style == Style::segmentLeft, right = style == Style::segmentRight;
     p.addRoundedRectangle (r.getX(), r.getY(), r.getWidth(), r.getHeight(), rad, rad,
@@ -192,7 +220,7 @@ void Pill::paintButton (juce::Graphics& g, bool over, bool down)
     g.strokePath (p, juce::PathStrokeType (1.0f));
 
     g.setColour (textCol);
-    g.setFont (displayFont ? look.fonts().display (fontHeight) : look.fonts().text (fontHeight, 700));
+    g.setFont (displayFont ? (look.sketch() ? look.text (fontHeight, 700) : look.display (fontHeight)) : look.text (fontHeight, 700));
     g.drawFittedText (getButtonText(), getLocalBounds().reduced (4, 0), juce::Justification::centred, 2, 0.8f);
 }
 
@@ -238,7 +266,7 @@ void Knob::paint (juce::Graphics& g)
 {
     auto& look = lookOf (*this);
     g.setColour (look.t().dim);
-    g.setFont (look.fonts().text (12.5f, 600));
+    g.setFont (look.text (12.5f, 600));
     if (box == Box::beside)
         g.drawText (name, getLocalBounds().removeFromTop (16), juce::Justification::centredLeft);
     else
@@ -296,7 +324,7 @@ void XPadStrip::paint (juce::Graphics& g)
     const bool smooth = proc.apvts.getRawParameterValue (ParamID::padLayout)->load() > 0.5f;
     const int lit = proc.activePad.load();
 
-    juce::Path clip; clip.addRoundedRectangle (r, 10.0f);
+    juce::Path clip; clip.addRoundedRectangle (r, look.rad (10.0f));
     g.setColour (c.padBg);
     g.fillPath (clip);
 
@@ -305,7 +333,7 @@ void XPadStrip::paint (juce::Graphics& g)
 
     g.saveState();
     g.reduceClipRegion (clip);
-    g.setFont (look.fonts().display (labelHeight));
+    g.setFont (look.sketch() ? look.text (labelHeight + 2.0f) : look.display (labelHeight));
     const float w = r.getWidth();
     for (int j = 0; j < XPad::numPads; ++j)
     {
@@ -333,12 +361,12 @@ void XPadStrip::paint (juce::Graphics& g)
     {
         const float x = pos->getValue() * w;
         const auto cur = juce::Rectangle<float> (x - 8, 6, 16, r.getHeight() - 12);
-        g.setColour (c.accent.withAlpha (0.35f)); g.fillRoundedRectangle (cur.expanded (8, 4), 12.0f);
-        g.setColour (c.accent.interpolatedWith (juce::Colours::white, 0.75f)); g.fillRoundedRectangle (cur, 8.0f);
+        g.setColour (c.accent.withAlpha (0.35f)); g.fillRoundedRectangle (cur.expanded (8, 4), look.rad (12.0f));
+        g.setColour (c.accent.interpolatedWith (juce::Colours::white, 0.75f)); g.fillRoundedRectangle (cur, look.rad (8.0f));
     }
     g.restoreState();
     g.setColour (down ? c.accent : c.edge);
-    g.drawRoundedRectangle (r.reduced (0.5f), 10.0f, down ? 1.5f : 1.0f);
+    g.drawRoundedRectangle (r.reduced (0.5f), look.rad (10.0f), down ? 1.5f : 1.0f);
 }
 
 //==============================================================================
@@ -378,12 +406,12 @@ void BeatBox::paint (juce::Graphics& g)
     auto& look = lookOf (*this);
     const auto& c = look.t();
     auto d = display.toFloat().reduced (0.5f);
-    g.setColour (c.screen);
-    g.fillRoundedRectangle (d, 8.0f);
+    g.setColour (c.sketch ? c.valueBg : c.screen);
+    g.fillRoundedRectangle (d, look.rad (8.0f));
     g.setColour (c.edge);
-    g.drawRoundedRectangle (d, 8.0f, 1.0f);
+    g.drawRoundedRectangle (d, look.rad (8.0f), 1.0f);
     g.setColour (c.accent);
-    g.setFont (look.fonts().display (fontHeight));
+    g.setFont (look.sketch() ? look.text (fontHeight * 0.9f) : look.display (fontHeight));
     g.drawText (text, display, juce::Justification::centred);
 }
 
@@ -479,8 +507,11 @@ void Vortex::paint (juce::Graphics& g)
 {
     auto& look = lookOf (*this);
     const auto& c = look.t();
+    // The screen keeps its LED look in every theme (yellow on black in the sketch look).
+    const auto acc  = c.sketch ? juce::Colour (0xffffd400) : c.accent;
+    const auto soft = c.sketch ? juce::Colour (0xffc9a93a) : c.accentSoft;
     const auto bounds = getLocalBounds().toFloat();
-    juce::Path clip; clip.addRoundedRectangle (bounds, 12.0f);
+    juce::Path clip; clip.addRoundedRectangle (bounds, look.rad (12.0f));
 
     g.setColour (c.screen);
     g.fillPath (clip);
@@ -499,9 +530,9 @@ void Vortex::paint (juce::Graphics& g)
     const double zg = 0.21 * std::pow (ms / 242.0, 0.4), wide = 1.0 + 0.4 * width;
     const int nd = juce::roundToInt (diff * 3.0);
 
-    const auto hotCol = c.accent.interpolatedWith (juce::Colours::white, 0.8f);
+    const auto hotCol = acc.interpolatedWith (juce::Colours::white, 0.8f);
     const auto iceCol = juce::Colour (200, 235, 255);
-    auto col = [&] (double al, bool hot) { return (hot ? hotCol : frozen ? iceCol : c.accent).withAlpha ((float) juce::jlimit (0.0, 1.0, al)); };
+    auto col = [&] (double al, bool hot) { return (hot ? hotCol : frozen ? iceCol : acc).withAlpha ((float) juce::jlimit (0.0, 1.0, al)); };
     auto ell = [&] (double x, double y, double rx, double ry, double lw, juce::Colour s, double rot)
     {
         if (rx < 0.3 || ry < 0.3) return;
@@ -516,7 +547,7 @@ void Vortex::paint (juce::Graphics& g)
     for (int k = 1; k <= 6; ++k)
     {
         const double rr = R * k / 6.5;
-        ell (cx, cy, rr * wide, rr * 0.8, 1.0, c.accent.withAlpha (0.07f), 0.0);
+        ell (cx, cy, rr * wide, rr * 0.8, 1.0, acc.withAlpha (0.07f), 0.0);
     }
 
     for (const auto& e : echoes)
@@ -555,11 +586,11 @@ void Vortex::paint (juce::Graphics& g)
     {
         const float big = juce::jlimit (26.0f, 40.0f, W / 11.0f);
         auto top = area.removeFromTop ((int) big + 22);
-        g.setColour (c.accent);
+        g.setColour (acc);
         g.setFont (look.fonts().display (big));
         g.drawText (beatText, top.withHeight ((int) big + 4), juce::Justification::topLeft);
         g.drawText (msText, top.withHeight ((int) big + 4), juce::Justification::topRight);
-        g.setColour (c.accentSoft);
+        g.setColour (soft);
         g.setFont (look.fonts().display (11.5f));
         g.drawText ("beat", top.withTrimmedTop ((int) big + 6), juce::Justification::topLeft);
         g.drawText ("ms", top.withTrimmedTop ((int) big + 6), juce::Justification::topRight);
@@ -570,11 +601,11 @@ void Vortex::paint (juce::Graphics& g)
     else
     {
         auto top = area.removeFromTop (34);
-        g.setColour (c.accent);
+        g.setColour (acc);
         g.setFont (look.fonts().display (28.0f));
         const int msW = (int) juce::GlyphArrangement::getStringWidth (look.fonts().display (28.0f), msText) + 4;
         g.drawText (msText, top.removeFromLeft (msW), juce::Justification::centredLeft);
-        g.setColour (c.accentSoft);
+        g.setColour (soft);
         g.setFont (look.fonts().display (11.5f));
         g.drawText (" ms", top.removeFromLeft (40).withTrimmedTop (8), juce::Justification::centredLeft);
         g.setColour (juce::Colour (0xffa0a5ad));

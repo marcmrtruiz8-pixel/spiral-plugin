@@ -38,14 +38,14 @@ void Module::paint (juce::Graphics& g)
     if (card)
     {
         g.setColour (c.panel);
-        g.fillRoundedRectangle (getLocalBounds().toFloat(), 12.0f);
+        g.fillRoundedRectangle (getLocalBounds().toFloat(), look.rad (12.0f));
         g.setColour (c.edge);
-        g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 12.0f, 1.0f);
+        g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), look.rad (12.0f), 1.0f);
     }
     if (label.isNotEmpty())
     {
         g.setColour (labelIsTitle ? c.ink : c.dim);
-        g.setFont (labelIsTitle ? look.fonts().display (13.0f) : look.fonts().text (13.0f, 600));
+        g.setFont (labelIsTitle ? (look.sketch() ? look.text (15.0f, 700) : look.display (13.0f)) : look.text (13.0f, 600));
         g.drawText (label, labelArea, juce::Justification::centredLeft);
     }
 }
@@ -76,9 +76,9 @@ void LayoutEditor::paint (juce::Graphics& g)
     {
         auto r = (m->getBounds() - getPosition()).toFloat().reduced (1.0f);
         g.setColour (c.accent.withAlpha (m == dragging ? 0.22f : 0.10f));
-        g.fillRoundedRectangle (r, 10.0f);
+        g.fillRoundedRectangle (r, look.rad (10.0f));
         juce::Path outline;
-        outline.addRoundedRectangle (r, 10.0f);
+        outline.addRoundedRectangle (r, look.rad (10.0f));
         juce::Path dashed;
         const float dashes[] = { 6.0f, 4.0f };
         juce::PathStrokeType (1.5f).createDashedStroke (dashed, outline, dashes, 2);
@@ -86,11 +86,11 @@ void LayoutEditor::paint (juce::Graphics& g)
         g.fillPath (dashed);
 
         // name tag
-        g.setFont (look.fonts().text (12.5f, 700));
+        g.setFont (look.text (12.5f, 700));
         const int tw = (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), m->name) + 16;
         auto tag = juce::Rectangle<float> (r.getX() + 8, r.getY() + 8, (float) juce::jmin (tw, (int) r.getWidth() - 16), 22.0f);
         g.setColour (c.accent);
-        g.fillRoundedRectangle (tag, 6.0f);
+        g.fillRoundedRectangle (tag, look.rad (6.0f));
         g.setColour (c.accentInk);
         g.drawText (m->name, tag, juce::Justification::centred);
 
@@ -102,10 +102,10 @@ void LayoutEditor::paint (juce::Graphics& g)
         g.fillPath (h);
     }
     g.setColour (c.ink);
-    g.setFont (look.fonts().text (13.0f, 600));
+    g.setFont (look.text (13.0f, 600));
     auto hint = getLocalBounds().removeFromBottom (30).withSizeKeepingCentre (640, 24);
     g.setColour (c.panel.withAlpha (0.9f));
-    g.fillRoundedRectangle (hint.toFloat(), 8.0f);
+    g.fillRoundedRectangle (hint.toFloat(), look.rad (8.0f));
     g.setColour (c.ink);
     g.drawText ("Drag a module to move it, drag its corner to resize. Click the lock when you are done.",
                 hint, juce::Justification::centred);
@@ -186,7 +186,7 @@ void NameDialog::show (const juce::String& t, const juce::String& initial, bool 
     editor.setVisible (withEditor);
     editor.setText (initial, false);
     editor.selectAll();
-    editor.setFont (spiral::ui::lookOf (*this).fonts().text (16.0f, 600));
+    editor.setFont (spiral::ui::lookOf (*this).text (16.0f, 600));
     setVisible (true);
     toFront (true);
     resized();
@@ -226,11 +226,11 @@ void NameDialog::paint (juce::Graphics& g)
     const auto& c = look.t();
     g.fillAll (juce::Colours::black.withAlpha (0.55f));
     g.setColour (c.panel);
-    g.fillRoundedRectangle (box.toFloat(), 14.0f);
+    g.fillRoundedRectangle (box.toFloat(), look.rad (14.0f));
     g.setColour (c.edge);
-    g.drawRoundedRectangle (box.toFloat().reduced (0.5f), 14.0f, 1.0f);
+    g.drawRoundedRectangle (box.toFloat().reduced (0.5f), look.rad (14.0f), 1.0f);
     g.setColour (c.ink);
-    g.setFont (look.fonts().display (14.0f));
+    g.setFont (look.sketch() ? look.text (16.0f, 700) : look.display (14.0f));
     g.drawText (title, box.reduced (20, 18).removeFromTop (24), juce::Justification::centredLeft);
 }
 
@@ -242,9 +242,9 @@ void LockButton::paintButton (juce::Graphics& g, bool over, bool)
     const bool unlocked = getToggleState();
     auto r = getLocalBounds().toFloat().reduced (0.5f);
     g.setColour (unlocked ? c.accent : c.panel2);
-    g.fillRoundedRectangle (r, 7.0f);
+    g.fillRoundedRectangle (r, look.rad (7.0f));
     g.setColour (unlocked ? c.accent : (over ? c.edgeHover : c.edge));
-    g.drawRoundedRectangle (r, 7.0f, 1.0f);
+    g.drawRoundedRectangle (r, look.rad (7.0f), 1.0f);
 
     // padlock: body + shackle (open when unlocked)
     const auto ctr = r.getCentre();
@@ -290,7 +290,7 @@ SpiralContent::SpiralContent (SpiralProcessor& p)
     saveButton.onClick = [this] { savePreset(); };
 
     menuButton.fontHeight = 12.5f;
-    menuButton.setTooltip ("Layout, theme and window size");
+    menuButton.setTooltip ("Layout and window size");
     menuButton.onClick = [this] { showMenu(); };
 
     lockButton.setTooltip ("Unlock to move and resize the modules");
@@ -546,8 +546,8 @@ int SpiralContent::layout() const
 
 int SpiralContent::themeIndex() const
 {
-    const int t = (int) proc.apvts.state.getProperty (kThemeProp, -1);
-    return t < 0 ? layout() : juce::jlimit (0, 2, t);
+    // Version 1.1: one plain look for every layout (black and white, square), the design is left open.
+    return 3;
 }
 
 Rect SpiralContent::moduleRect (int l, int m) const
@@ -604,8 +604,7 @@ void SpiralContent::applyTheme()
 {
     appliedTheme = themeIndex();
     look.setTheme (appliedTheme);
-    menuButton.setButtonText (juce::String::fromUTF8 (kLayoutNames[layout()]).upToFirstOccurrenceOf (" ", false, false)
-                              + juce::String::fromUTF8 (" \xc2\xb7 ") + spiral::ui::theme (appliedTheme).name
+    menuButton.setButtonText ("Layout " + juce::String::fromUTF8 (kLayoutNames[layout()]).upToFirstOccurrenceOf (" ", false, false)
                               + juce::String::fromUTF8 (" \xe2\x96\xbe"));
     sendLookAndFeelChange();
     resized();
@@ -655,10 +654,6 @@ void SpiralContent::showMenu()
     m.setLookAndFeel (&look);
     m.addSectionHeader ("Layout");
     for (int i = 0; i < 3; ++i) m.addItem (100 + i, juce::String::fromUTF8 (kLayoutNames[i]), true, layout() == i);
-    m.addSectionHeader ("Theme");
-    const int tp = (int) proc.apvts.state.getProperty (kThemeProp, -1);
-    m.addItem (199, "Layout's own (" + spiral::ui::theme (layout()).name + ")", true, tp < 0);
-    for (int i = 0; i < 3; ++i) m.addItem (200 + i, spiral::ui::theme (i).name, true, tp == i);
     m.addSectionHeader ("Window size");
     const float sc = (float) proc.apvts.state.getProperty (kScaleProp, 1.0f);
     const int sizes[] = { 75, 100, 125, 150, 175, 200 };
@@ -789,7 +784,6 @@ void SpiralContent::timerCallback()
 void SpiralContent::paint (juce::Graphics& g)
 {
     const auto& c = look.t();
-    const auto& f = look.fonts();
     g.fillAll (c.bg);
 
     g.setColour (c.header);
@@ -798,12 +792,12 @@ void SpiralContent::paint (juce::Graphics& g)
     g.fillRect (header.getX(), header.getBottom() - 1, header.getWidth(), 1);
 
     g.setColour (c.accent);
-    g.setFont (f.display (18.0f));
-    g.drawText ("S P I R A L", titleArea, layout() == 2 ? juce::Justification::centred : juce::Justification::centredLeft);
+    g.setFont (look.sketch() ? look.text (19.0f, 700) : look.display (18.0f));
+    g.drawText (look.sketch() ? "Spiral" : "S P I R A L", titleArea, layout() == 2 ? juce::Justification::centred : juce::Justification::centredLeft);
     if (! editing)
     {
         g.setColour (c.dim);
-        g.setFont (f.display (11.5f));
+        g.setFont (look.sketch() ? look.text (14.0f) : look.display (11.5f));
         g.drawText (bpmText, bpmArea, layout() == 1 ? juce::Justification::centredLeft : juce::Justification::centredRight);
     }
 }
