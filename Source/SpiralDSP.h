@@ -43,6 +43,7 @@ struct Meter
     std::atomic<float> ms   { 242.0f };
     std::atomic<float> rate { 1.0f };
     std::atomic<float> level{ 0.0f };
+    std::atomic<float> input{ 0.0f };   // RMS of the incoming audio (the visual spawns echoes from it)
 };
 
 class SpiralDSP
@@ -132,7 +133,7 @@ public:
         const double lt[2]  = { std::log (std::min (tgt[0], (double) N - 4.0)),
                                 std::log (std::min (tgt[1], (double) N - 4.0)) };
         const double c0 = cur[0];
-        double lv = 0.0, wetSum = 0.0;
+        double lv = 0.0, wetSum = 0.0, inSum = 0.0;
 
         for (int i = 0; i < n; ++i)
         {
@@ -149,6 +150,7 @@ public:
             for (int c = 0; c < 2; ++c)
             {
                 const double x = c ? inR[i] : inL[i];
+                inSum += x * x;
                 auto& f = xo[c];
                 const double lo = run (f[1], run (f[0], x));
                 const double hi = run (f[3], run (f[2], x));
@@ -215,6 +217,7 @@ public:
             meter.ms.store ((float) (cur[0] / sr * 1000.0), std::memory_order_relaxed);
             meter.rate.store ((float) (1.0 - (cur[0] - c0) / n), std::memory_order_relaxed);
             meter.level.store ((float) (std::sqrt (lv / (2.0 * n)) * wetSum / n), std::memory_order_relaxed);
+            meter.input.store ((float) std::sqrt (inSum / (2.0 * n)), std::memory_order_relaxed);
         }
     }
 

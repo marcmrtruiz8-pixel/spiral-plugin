@@ -1,47 +1,24 @@
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
-#include <juce_gui_basics/juce_gui_basics.h>
 #include "PluginProcessor.h"
+#include "UI/Widgets.h"
 
-// Phase 2 editor: working X-Pad and controls in a plain Booth-coloured layout.
-// The designed interface (3 layouts, 3 themes, Vortex, fonts) arrives in phase 3.
-
-class SpiralLook : public juce::LookAndFeel_V4
+// The whole interface, drawn at its design size (1200 x 560) and scaled by the editor.
+class SpiralContent : public juce::Component, private juce::Timer
 {
 public:
-    SpiralLook();
-    void drawRotarySlider (juce::Graphics&, int x, int y, int w, int h, float pos,
-                           float start, float end, juce::Slider&) override;
-    void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour&,
-                               bool highlighted, bool down) override;
-    juce::Font getTextButtonFont (juce::TextButton&, int buttonHeight) override;
-};
+    static constexpr int designW = 1200, designH = 560;
 
-class XPadStrip : public juce::Component
-{
-public:
-    explicit XPadStrip (SpiralProcessor&);
-    void paint (juce::Graphics&) override;
-    void mouseDown (const juce::MouseEvent&) override;
-    void mouseDrag (const juce::MouseEvent&) override;
-    void mouseUp (const juce::MouseEvent&) override;
-
-private:
-    void setPos (const juce::MouseEvent&);
-    SpiralProcessor& proc;
-    juce::RangedAudioParameter* pos;
-    juce::RangedAudioParameter* touch;
-};
-
-class SpiralEditor : public juce::AudioProcessorEditor, private juce::Timer
-{
-public:
-    explicit SpiralEditor (SpiralProcessor&);
-    ~SpiralEditor() override;
+    explicit SpiralContent (SpiralProcessor&);
+    ~SpiralContent() override;
 
     void paint (juce::Graphics&) override;
     void resized() override;
+
+    int layout() const;
+    int themeIndex() const;     // the theme in use (resolves "auto")
+    std::function<void (float)> onScaleChosen;
 
 private:
     void timerCallback() override;
@@ -49,27 +26,51 @@ private:
     void toggle (const char* id);
     void stepBeat (int dir);
     void timeKnobToFree();
+    void showMenu();
+    void applyTheme();
+    void layoutA();
+    void layoutB();
+    void layoutC();
 
     SpiralProcessor& proc;
-    SpiralLook look;
+    spiral::ui::SpiralLook look;
     juce::TooltipWindow tooltips { this, 700 };
 
-    XPadStrip strip;
-    juce::TextButton beatLeft { juce::String::fromUTF8 ("\xe2\x97\x80") }, beatRight { juce::String::fromUTF8 ("\xe2\x96\xb6") };
-    juce::TextButton layoutEqual { "Equal" }, layoutSmooth { "Smooth" }, snapButton { "Snap: beats" };
-    juce::TextButton bandButtons[3] { juce::TextButton ("Low"), juce::TextButton ("Mid"), juce::TextButton ("Hi") };
-    juce::TextButton onButton { "ON / OFF" }, freezeButton { "Freeze" };
+    spiral::ui::Vortex vortex;
+    spiral::ui::XPadStrip strip;
+    spiral::ui::BeatBox beat;
+    spiral::ui::Knob timeKnob { "Time" }, depthKnob { "Level/Depth" };
+    spiral::ui::Knob fine[6] { spiral::ui::Knob ("Pitch speed"), spiral::ui::Knob ("Tail"), spiral::ui::Knob ("Diffusion"),
+                               spiral::ui::Knob ("Colour"), spiral::ui::Knob ("Width"), spiral::ui::Knob ("Volume") };
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> depthAttach, fineAttach[6];
 
-    juce::Slider timeKnob, depthKnob;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> depthAttach;
+    using Pill = spiral::ui::Pill;
+    Pill bands[3] { Pill ("Low", Pill::Style::toggle), Pill ("Mid", Pill::Style::toggle), Pill ("Hi", Pill::Style::toggle) };
+    Pill onButton { "ON / OFF", Pill::Style::onOff }, freezeButton { "Freeze", Pill::Style::freeze };
+    Pill segEqual { "Equal", Pill::Style::segmentLeft }, segSmooth { "Smooth", Pill::Style::segmentRight };
+    Pill layoutToggle { "Equal", Pill::Style::toggle }, snapButton { "Snap: beats", Pill::Style::toggle };
+    Pill presetPrev { juce::String::fromUTF8 ("\xe2\x97\x80"), Pill::Style::plain }, presetNext { juce::String::fromUTF8 ("\xe2\x96\xb6"), Pill::Style::plain };
+    Pill presetBox { "Default", Pill::Style::plain }, saveButton { "Save", Pill::Style::plain }, menuButton { "", Pill::Style::plain };
+
     bool timeDragging = false;
+    juce::Rectangle<int> header, titleArea, bpmArea, beatLabelArea, bandsLabelArea, fineTitleArea;
+    juce::Array<juce::Rectangle<int>> cards, dividers;
+    juce::String bpmText;
+    int appliedTheme = -1;
 
-    struct Fine { juce::Label label; juce::Slider slider; std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attach; };
-    Fine fine[6];
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SpiralContent)
+};
 
-    juce::Rectangle<int> leftCard, rightCard, fineCard, readout, beatOut, hintArea, xpadTitle, bandsTitle, fineTitle;
-    juce::String hint, beatText = "1/2", msText = "242", statusText;
-    bool blink = false;
+class SpiralEditor : public juce::AudioProcessorEditor
+{
+public:
+    explicit SpiralEditor (SpiralProcessor&);
+    void resized() override;
+
+private:
+    SpiralProcessor& proc;
+    SpiralContent content;
+    bool ready = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SpiralEditor)
 };
