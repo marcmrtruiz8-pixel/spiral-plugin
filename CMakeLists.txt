@@ -42,7 +42,15 @@ juce_add_plugin(Spiral
 
 target_sources(Spiral PRIVATE
     Source/PluginProcessor.cpp
-    Source/PluginEditor.cpp)
+    Source/PluginEditor.cpp
+    Source/UI/Widgets.cpp)
+
+# Michroma + Manrope (SIL Open Font License), embedded in the plugin
+juce_add_binary_data(SpiralBinaryData SOURCES
+    Resources/fonts/Michroma-Regular.ttf
+    Resources/fonts/Manrope-Regular.ttf
+    Resources/fonts/Manrope-SemiBold.ttf
+    Resources/fonts/Manrope-Bold.ttf)
 
 target_compile_definitions(Spiral PUBLIC
     JUCE_WEB_BROWSER=0
@@ -52,6 +60,7 @@ target_compile_definitions(Spiral PUBLIC
 
 target_link_libraries(Spiral
     PRIVATE
+        SpiralBinaryData
         juce::juce_audio_utils
         juce::juce_dsp
     PUBLIC
