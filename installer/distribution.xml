@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>Spiral @VERSION@</title>
+    <welcome file="welcome.html" mime-type="text/html"/>
+    <conclusion file="conclusion.html" mime-type="text/html"/>
+    <options customize="never" require-scripts="false" hostArchitectures="x86_64,arm64"/>
+    <domains enable_localSystem="true"/>
+    <choices-outline>
+        <line choice="default">
+            <line choice="com.marc.spiral.plugins"/>
+        </line>
+    </choices-outline>
+    <choice id="default"/>
+    <choice id="com.marc.spiral.plugins" visible="false">
+        <pkg-ref id="com.marc.spiral.plugins"/>
+    </choice>
+    <pkg-ref id="com.marc.spiral.plugins" version="@VERSION@" onConclusion="none">Spiral-plugins.pkg</pkg-ref>
+</installer-gui-script>

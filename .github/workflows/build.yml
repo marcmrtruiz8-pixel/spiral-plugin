@@ -1,0 +1,88 @@
+name: Build Spiral
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        run: echo "VERSION=$(head -n1 VERSION | tr -d '[:space:]')" >> "$GITHUB_ENV"
+
+      - name: DSP test (port vs. web prototype)
+        run: |
+          mkdir -p /tmp/par
+          node tests/make_ref.js /tmp/par
+          clang++ -O2 -std=c++17 tests/parity_test.cpp -o /tmp/par/pt
+          /tmp/par/pt /tmp/par exact
+          /tmp/par/pt /tmp/par plugin
+
+      - name: Cache JUCE
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: juce-8.0.18-security-${{ runner.os }}
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build (universal AU + VST3)
+        run: cmake --build build --config Release -j 4
+
+      - name: Locate, check and sign plugins
+        run: |
+          AU=$(find build -name Spiral.component -type d -path '*Release*' | head -n1)
+          VST3=$(find build -name Spiral.vst3 -type d -path '*Release*' | head -n1)
+          echo "AU=$AU" >> "$GITHUB_ENV"; echo "VST3=$VST3" >> "$GITHUB_ENV"
+          lipo -archs "$AU/Contents/MacOS/Spiral"
+          lipo -archs "$VST3/Contents/MacOS/Spiral"
+          codesign --force --deep --sign - "$AU"
+          codesign --force --deep --sign - "$VST3"
+
+      - name: auval (Apple's Audio Unit validator)
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          ditto "$AU" ~/Library/Audio/Plug-Ins/Components/Spiral.component
+          killall -9 AudioComponentRegistrar || true
+          sleep 2
+          auval -a | grep -i spiral
+          auval -strict -v aufx Sprl Marc
+
+      - name: pluginval (VST3, strictness 5)
+        run: |
+          curl -sSL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip
+          unzip -q pluginval.zip
+          ./pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --skip-gui-tests --timeout-ms 600000 --validate "$VST3"
+
+      - name: Build Spiral.pkg
+        run: |
+          chmod +x installer/build_pkg.sh
+          installer/build_pkg.sh "$AU" "$VST3" "$VERSION"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Spiral-${{ env.VERSION }}-pkg
+          path: dist/Spiral.pkg
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          NOTES_FILE=$(ls release-notes/${GITHUB_REF_NAME}.md 2>/dev/null || true)
+          if [ -n "$NOTES_FILE" ]; then
+            gh release create "$GITHUB_REF_NAME" dist/Spiral.pkg --title "Spiral $GITHUB_REF_NAME" --notes-file "$NOTES_FILE"
+          else
+            gh release create "$GITHUB_REF_NAME" dist/Spiral.pkg --title "Spiral $GITHUB_REF_NAME" --generate-notes
+          fi
