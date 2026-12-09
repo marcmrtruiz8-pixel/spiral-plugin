@@ -3,14 +3,6 @@
 
 const juce::StringArray SpiralProcessor::beatNames { "Free", "RES", "1/16", "1/8", "1/4", "1/2", "3/4", "1", "2", "4", "8" };
 
-double SpiralProcessor::beatToMs (int beatIndex, double bpm, double freeMs)
-{
-    static const double beats[] = { 0.0, 0.0, 1.0 / 16, 1.0 / 8, 1.0 / 4, 1.0 / 2, 3.0 / 4, 1.0, 2.0, 4.0, 8.0 };
-    if (beatIndex <= 0 || beatIndex >= (int) std::size (beats)) return freeMs;
-    if (beatIndex == 1) return 10.0;   // RES: 10 ms resonator
-    return juce::jlimit (10.0, 8000.0, beats[beatIndex] * 60000.0 / juce::jmax (1.0, bpm));
-}
-
 namespace
 {
     juce::NormalisableRange<float> logRange (float lo, float hi)
@@ -72,6 +64,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout SpiralProcessor::createLayou
                                                    floatAttr (hzText, hzValue, "kHz")));
     l.add (std::make_unique<AudioParameterFloat>  (pid (ParamID::width), "Width", NormalisableRange<float> (0.0f, 100.0f), 30.0f, pctAttr()));
     l.add (std::make_unique<AudioParameterFloat>  (pid (ParamID::volume), "Volume", NormalisableRange<float> (0.0f, 120.0f), 85.0f, pctAttr()));
+    l.add (std::make_unique<AudioParameterBool>   (pid (ParamID::snap), "Snap", true,
+                                                   AudioParameterBoolAttributes().withStringFromValueFunction ([] (bool v, int) { return String (v ? "Beats" : "Free"); })));
+    l.add (std::make_unique<AudioParameterChoice> (pid (ParamID::padLayout), "Pad layout", StringArray { "Equal", "Smooth" }, 0));
+    l.add (std::make_unique<AudioParameterBool>   (pid (ParamID::xpadTouch), "X-Pad touch", false));
+    l.add (std::make_unique<AudioParameterFloat>  (pid (ParamID::xpadPos), "X-Pad position", NormalisableRange<float> (0.0f, 1.0f), 0.35f));
     return l;
 }
 
@@ -85,7 +82,34 @@ SpiralProcessor::SpiralProcessor()
             r (ParamID::low), r (ParamID::mid), r (ParamID::hi),
             r (ParamID::on), r (ParamID::freeze),
             r (ParamID::glide), r (ParamID::tail), r (ParamID::diffusion),
-            r (ParamID::colour), r (ParamID::width), r (ParamID::volume) };
+            r (ParamID::colour), r (ParamID::width), r (ParamID::volume),
+            r (ParamID::snap), r (ParamID::padLayout), r (ParamID::xpadTouch), r (ParamID::xpadPos) };
+}
+
+SpiralProcessor::~SpiralProcessor()
+{
+    cancelPendingUpdate();
+}
+
+void SpiralProcessor::setParam (const char* id, float plainValue)
+{
+    if (auto* prm = apvts.getParameter (id))
+    {
+        const float v = prm->convertTo0to1 (plainValue);
+        if (std::abs (prm->getValue() - v) < 1.0e-6f) return;
+        prm->beginChangeGesture();
+        prm->setValueNotifyingHost (v);
+        prm->endChangeGesture();
+    }
+}
+
+void SpiralProcessor::handleAsyncUpdate()
+{
+    // X-Pad released: keep the time where the finger left it.
+    const int b = pendingBeat.load();
+    if (b == spiral::XPad::beatFree)
+        setParam (ParamID::time, (float) pendingTime.load());
+    setParam (ParamID::beat, (float) b);
 }
 
 bool SpiralProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -96,29 +120,12 @@ bool SpiralProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
     return ! (in == juce::AudioChannelSet::stereo() && out == juce::AudioChannelSet::mono());
 }
 
-spiral::Params SpiralProcessor::readParams() const
-{
-    spiral::Params p;
-    p.timeMs    = (float) beatToMs (juce::roundToInt (raw.beat->load()), lastBpm, raw.time->load());
-    p.depth     = raw.depth->load() / 100.0f;
-    p.bands[0]  = raw.low->load() > 0.5f;
-    p.bands[1]  = raw.mid->load() > 0.5f;
-    p.bands[2]  = raw.hi->load() > 0.5f;
-    p.on        = raw.on->load() > 0.5f;
-    p.freeze    = raw.freeze->load() > 0.5f;
-    p.glideMs   = raw.glide->load();
-    p.fbMax     = raw.tail->load() / 100.0f;
-    p.diffusion = raw.diffusion->load() / 100.0f;
-    p.colourHz  = raw.colour->load();
-    p.width     = raw.width->load() / 100.0f;
-    p.volume    = raw.volume->load() / 100.0f;
-    return p;
-}
-
 void SpiralProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     scratch.setSize (3, juce::jmax (512, samplesPerBlock));
-    dsp.setParams (readParams());
+    spiral::Params p;
+    p.timeMs = (float) spiral::XPad::beatToMs (juce::roundToInt (raw.beat->load()), lastBpm, raw.time->load());
+    dsp.setParams (p);
     dsp.prepare (sampleRate);
 }
 
@@ -138,7 +145,42 @@ void SpiralProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                     lastBpm = *bpm;
     hostBpm.store (lastBpm, std::memory_order_relaxed);
 
-    dsp.setParams (readParams());
+    spiral::XPadLogic::In in;
+    in.onParam = raw.on->load() > 0.5f;
+    in.touch   = raw.xpadTouch->load() > 0.5f;
+    in.pos     = raw.xpadPos->load();
+    in.snap    = raw.snap->load() > 0.5f;
+    in.smooth  = raw.padLayout->load() > 0.5f;
+    in.bpm     = lastBpm;
+    in.beat    = juce::roundToInt (raw.beat->load());
+    in.timeMs  = raw.time->load();
+    const auto x = xpad.step (in);
+    if (x.commit)
+    {
+        pendingBeat.store (x.commitBeat);
+        pendingTime.store (x.commitTime);
+        triggerAsyncUpdate();
+    }
+    activeMs.store (x.ms, std::memory_order_relaxed);
+    activePad.store (x.pad, std::memory_order_relaxed);
+    effectOn.store (x.effectOn, std::memory_order_relaxed);
+    momentary.store (x.momentary, std::memory_order_relaxed);
+
+    spiral::Params p;
+    p.timeMs    = (float) x.ms;
+    p.on        = x.effectOn;
+    p.depth     = raw.depth->load() / 100.0f;
+    p.bands[0]  = raw.low->load() > 0.5f;
+    p.bands[1]  = raw.mid->load() > 0.5f;
+    p.bands[2]  = raw.hi->load() > 0.5f;
+    p.freeze    = raw.freeze->load() > 0.5f;
+    p.glideMs   = raw.glide->load();
+    p.fbMax     = raw.tail->load() / 100.0f;
+    p.diffusion = raw.diffusion->load() / 100.0f;
+    p.colourHz  = raw.colour->load();
+    p.width     = raw.width->load() / 100.0f;
+    p.volume    = raw.volume->load() / 100.0f;
+    dsp.setParams (p);
 
     const int numIn  = getTotalNumInputChannels();
     const int numOut = getTotalNumOutputChannels();
@@ -171,7 +213,13 @@ void SpiralProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
         if (xml->hasTagName (apvts.state.getType()))
-            apvts.replaceState (juce::ValueTree::fromXml (*xml));
+        {
+            auto state = juce::ValueTree::fromXml (*xml);
+            // A saved project must never come back with the X-Pad "held down".
+            auto touch = state.getChildWithProperty ("id", ParamID::xpadTouch);
+            if (touch.isValid()) touch.setProperty ("value", 0.0f, nullptr);
+            apvts.replaceState (state);
+        }
 }
 
 juce::AudioProcessorEditor* SpiralProcessor::createEditor()

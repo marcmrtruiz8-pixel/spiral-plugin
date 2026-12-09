@@ -28,6 +28,12 @@ jobs:
           /tmp/par/pt /tmp/par exact
           /tmp/par/pt /tmp/par plugin
 
+      - name: X-Pad test (maths vs. prototype, touch/latch rules)
+        run: |
+          node tests/xpad_ref.js /tmp/xpad_ref.txt
+          clang++ -O1 -std=c++17 tests/xpad_test.cpp -o /tmp/xpt
+          /tmp/xpt /tmp/xpad_ref.txt
+
       - name: Cache JUCE
         uses: actions/cache@v5
         with:

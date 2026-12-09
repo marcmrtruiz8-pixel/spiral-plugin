@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "SpiralDSP.h"
+#include "XPad.h"
 
 namespace ParamID
 {
@@ -19,17 +20,20 @@ namespace ParamID
     inline constexpr const char* colour    = "colour";
     inline constexpr const char* width     = "width";
     inline constexpr const char* volume    = "volume";
+    inline constexpr const char* snap      = "snap";
+    inline constexpr const char* padLayout = "padLayout";
+    inline constexpr const char* xpadTouch = "xpadTouch";
+    inline constexpr const char* xpadPos   = "xpadPos";
 }
 
-class SpiralProcessor : public juce::AudioProcessor
+class SpiralProcessor : public juce::AudioProcessor, private juce::AsyncUpdater
 {
 public:
     SpiralProcessor();
-    ~SpiralProcessor() override = default;
+    ~SpiralProcessor() override;
 
-    // Beat choices: index 0 = Free (use Time), 1 = RES (10 ms), then note values.
+    // Beat choices: 0 = Free (use Time), 1 = RES (10 ms), then 1/16 .. 8 beats.
     static const juce::StringArray beatNames;
-    static double beatToMs (int beatIndex, double bpm, double freeMs);
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
@@ -58,17 +62,28 @@ public:
 
     juce::AudioProcessorValueTreeState apvts;
 
-    // Read by the editor / visualiser.
-    std::atomic<double> hostBpm { 120.0 };
+    // Sets a parameter from the message thread as one host gesture.
+    void setParam (const char* id, float plainValue);
+
+    // Live state for the editor (written by the audio thread).
+    std::atomic<double> hostBpm   { 120.0 };
+    std::atomic<double> activeMs  { 242.0 };   // delay time the engine is heading to
+    std::atomic<int>    activePad { 4 };       // highlighted pad, -1 = none
+    std::atomic<bool>   effectOn  { false };   // ON as heard (includes a held X-Pad)
+    std::atomic<bool>   momentary { false };   // X-Pad held with FX off, not latched
     const spiral::Meter& meter() const { return dsp.meter; }
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
-    spiral::Params readParams() const;
+    void handleAsyncUpdate() override;
 
     spiral::SpiralDSP dsp;
+    spiral::XPadLogic xpad;
     juce::AudioBuffer<float> scratch;
     double lastBpm = 120.0;
+
+    std::atomic<int>    pendingBeat { 0 };
+    std::atomic<double> pendingTime { 0.0 };
 
     struct Raw
     {
@@ -77,6 +92,8 @@ private:
         std::atomic<float>* on;   std::atomic<float>* freeze;
         std::atomic<float>* glide; std::atomic<float>* tail; std::atomic<float>* diffusion;
         std::atomic<float>* colour; std::atomic<float>* width; std::atomic<float>* volume;
+        std::atomic<float>* snap; std::atomic<float>* padLayout;
+        std::atomic<float>* xpadTouch; std::atomic<float>* xpadPos;
     } raw {};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SpiralProcessor)
