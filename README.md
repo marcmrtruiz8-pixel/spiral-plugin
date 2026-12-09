@@ -1,59 +1,59 @@
 # Spiral
 
-Plugin de efecto para Ableton Live (macOS, AU + VST3, universal Apple Silicon / Intel) que reproduce el Beat FX «Spiral» de las mesas DJ: un delay de realimentación alta cuyo pitch se desliza al cambiar el tiempo.
+An effect plugin for Ableton Live (macOS, AU + VST3, universal Apple Silicon / Intel) that recreates the "Spiral" Beat FX found on DJ mixers: a high-feedback delay whose pitch glides as the time changes.
 
-## Instalar
+## Install
 
-1. Descarga `Spiral.pkg` de la última [Release](../../releases/latest) y ábrelo.
-2. Como no está firmado, la primera vez macOS lo bloquea: *Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente*.
-3. En Ableton: *Plug-Ins → Audio Units → Marc → Spiral* (o VST3). Si no aparece: *Ajustes → Plug-Ins → Reescanear*.
+1. Download `Spiral.pkg` from the latest [Release](../../releases/latest) and open it.
+2. Because it isn't signed, macOS blocks it the first time: *System Settings → Privacy & Security → Open Anyway*.
+3. In Ableton: *Plug-Ins → Audio Units → Marc → Spiral* (or VST3). If it doesn't show up: *Settings → Plug-Ins → Rescan*.
 
-Desinstalar: *Aplicaciones → Spiral → Uninstall Spiral*.
+Uninstall: *Applications → Spiral → Uninstall Spiral*.
 
-## Cómo se usa
+## How to use it
 
-- **ON / OFF**: el efecto entra al instante. Al apagarlo, la cola sigue sonando (release).
-- **X-Pad**: con el efecto apagado, tocar lo enciende mientras mantienes y soltar hace el release. Con el efecto encendido, solo cambia el tiempo. Pulsar ON/OFF mientras mantienes lo deja encendido.
-  - *Snap: beats* salta de valor en valor; *Snap: free* desliza en continuo.
-  - *Equal* usa casillas iguales; *Smooth* pone cada valor a su distancia real (el mismo gesto da el mismo cambio de pitch).
-- **Beat ◀ ▶**: RES (10 ms), 1/16 … 8 beats, siempre con el BPM de Ableton.
-- **Time**: al girarlo pasa a modo manual (10 ms a 8 s).
-- **Level/Depth**: mezcla y cantidad de realimentación.
-- **Low / Mid / Hi**: bandas que entran en el efecto.
-- **Freeze**: congela el bucle.
-- **Ajustes finos**:
-  - *Pitch speed*: suavidad del glissando.
-  - *Tail*: largo de la cola.
-  - *Diffusion*: de ecos nítidos a una nube tipo reverb.
-  - *Colour*: filtro dentro del bucle.
-  - *Width*: separación estéreo.
-  - *Volume*: volumen de salida.
-- **Valores exactos**: haz clic en la casilla de cualquier mando, escribe el valor y pulsa Intro. Doble clic en un mando lo devuelve a su valor por defecto. Shift + arrastrar ajusta más fino.
-- **Presets**: menú de la barra superior (◀ ▶, Save, Save as, Rename, Delete). Tus presets se guardan en `~/Library/Audio/Presets/Spiral`.
-- **Interfaz**: el menú de la esquina superior derecha elige la disposición (A Classic, B X-Pad arriba, C Pantalla centro), el tema (Booth, Daylight, Midnight) y el tamaño (75–200 %).
-- **Mover la interfaz**: con el candado abierto se mueven los bloques y se cambia su tamaño; *Reset layout* vuelve a la disposición de fábrica.
-- **MIDI**: todos los parámetros se pueden mapear con Cmd+M en Ableton, incluidos *X-Pad position* y *X-Pad touch*.
+- **ON / OFF**: the effect kicks in instantly. When you turn it off, the tail keeps ringing (release).
+- **X-Pad**: with the effect off, touching it turns the effect on while you hold, and letting go triggers the release. With the effect on, it only changes the time. Pressing ON/OFF while you hold keeps it on.
+  - *Snap: beats* jumps from value to value; *Snap: free* glides continuously.
+  - *Equal* uses evenly sized steps; *Smooth* places each value at its true distance (the same gesture gives the same pitch change).
+- **Beat ◀ ▶**: RES (10 ms), 1/16 … 8 beats, always following Ableton's BPM.
+- **Time**: turning it switches to manual mode (10 ms to 8 s).
+- **Level/Depth**: mix and amount of feedback.
+- **Low / Mid / Hi**: the bands that go into the effect.
+- **Freeze**: freezes the loop.
+- **Fine tuning**:
+  - *Pitch speed*: how smooth the glissando is.
+  - *Tail*: length of the tail.
+  - *Diffusion*: from crisp echoes to a reverb-like cloud.
+  - *Colour*: filter inside the loop.
+  - *Width*: stereo spread.
+  - *Volume*: output volume.
+- **Exact values**: click the value box of any knob, type the value and press Enter. Double-click a knob to reset it to its default. Shift + drag for finer control.
+- **Presets**: menu in the top bar (◀ ▶, Save, Save as, Rename, Delete). Your presets are saved in `~/Library/Audio/Presets/Spiral`.
+- **Interface**: the menu in the top-right corner picks the layout (A Classic, B X-Pad on top, C Screen in the centre), the theme (Booth, Daylight, Midnight) and the size (75–200 %).
+- **Rearranging the interface**: with the padlock open you can move blocks and resize them; *Reset layout* restores the factory layout.
+- **MIDI**: every parameter can be mapped with Cmd+M in Ableton, including *X-Pad position* and *X-Pad touch*.
 
-## Cómo se construye
+## How it's built
 
-Todo se compila en GitHub Actions (`.github/workflows/build.yml`) en un runner macOS:
+Everything is built on GitHub Actions (`.github/workflows/build.yml`) on a macOS runner:
 
 1. Tests:
-   - el motor C++ (`Source/SpiralDSP.h`) se compara muestra a muestra con el DSP del prototipo web (`tests/proto_dsp.js`);
-   - el X-Pad se compara con las fórmulas del prototipo;
-   - el test de CPU comprueba que el motor no pasa del 5 % de un núcleo.
-2. Compilación con JUCE 8 y CMake: binario universal arm64 + x86_64.
-3. Validación con `auval` y `pluginval` (nivel 10).
-4. Instalador `Spiral.pkg` (sin firmar) con desinstalador.
-5. Cuando cambia `VERSION`, el `.pkg` se publica como Release.
+   - the C++ engine (`Source/SpiralDSP.h`) is compared sample by sample with the web prototype's DSP (`tests/proto_dsp.js`);
+   - the X-Pad is compared with the prototype's formulas;
+   - the CPU test checks that the engine stays under 5 % of one core.
+2. Build with JUCE 8 and CMake: universal arm64 + x86_64 binary.
+3. Validation with `auval` and `pluginval` (level 10).
+4. `Spiral.pkg` installer (unsigned) with an uninstaller.
+5. When `VERSION` changes, the `.pkg` is published as a Release.
 
-## Estructura
+## Structure
 
-- `Source/SpiralDSP.h`: motor de sonido (sin dependencias).
-- `Source/XPad.h`: matemáticas y reglas del X-Pad.
-- `Source/Presets.*`: presets de fábrica y de usuario.
-- `Source/PluginProcessor.*`: parámetros, tempo de Ableton y estado.
-- `Source/PluginEditor.*`, `Source/UI/*`: interfaz (módulos, temas, Vortex).
-- `Resources/fonts`: Michroma y Manrope (SIL Open Font License).
-- `installer/`: instalador y desinstalador.
-- `tests/`: tests de paridad, X-Pad y CPU.
+- `Source/SpiralDSP.h`: sound engine (no dependencies).
+- `Source/XPad.h`: X-Pad maths and rules.
+- `Source/Presets.*`: factory and user presets.
+- `Source/PluginProcessor.*`: parameters, Ableton tempo and state.
+- `Source/PluginEditor.*`, `Source/UI/*`: interface (modules, themes, Vortex).
+- `Resources/fonts`: Michroma and Manrope (SIL Open Font License).
+- `installer/`: installer and uninstaller.
+- `tests/`: parity, X-Pad and CPU tests.
