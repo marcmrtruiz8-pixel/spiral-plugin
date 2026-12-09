@@ -42,6 +42,12 @@ SpiralLook::SpiralLook()
     setColour (juce::Slider::textBoxTextColourId, led);
     setColour (juce::Slider::textBoxOutlineColourId, edge);
     setColour (juce::Label::outlineColourId, juce::Colours::transparentBlack);
+    setColour (juce::TextEditor::backgroundColourId, juce::Colour (0xff0a0a0b));
+    setColour (juce::TextEditor::textColourId, led);
+    setColour (juce::TextEditor::highlightColourId, led.withAlpha (0.35f));
+    setColour (juce::TextEditor::highlightedTextColourId, ink);
+    setColour (juce::TextEditor::focusedOutlineColourId, led);
+    setColour (juce::CaretComponent::caretColourId, led);
     setColour (juce::TooltipWindow::backgroundColourId, panel2);
     setColour (juce::TooltipWindow::textColourId, ink);
     setColour (juce::TooltipWindow::outlineColourId, edge);
@@ -266,9 +272,15 @@ SpiralEditor::SpiralEditor (SpiralProcessor& p)
     {
         auto& f = fine[i];
         f.label.setText (fineNames[i], juce::dontSendNotification);
-        f.label.setFont (uiFont (15.0f));
-        f.slider.setSliderStyle (juce::Slider::LinearHorizontal);
-        f.slider.setTextBoxStyle (juce::Slider::TextBoxRight, true, 76, 22);
+        f.label.setFont (uiFont (14.0f));
+        f.label.setColour (juce::Label::textColourId, dim);
+        f.label.setJustificationType (juce::Justification::centredLeft);
+        f.slider.setSliderStyle (juce::Slider::RotaryVerticalDrag);
+        f.slider.setRotaryParameters (juce::MathConstants<float>::pi * 1.235f, juce::MathConstants<float>::pi * 2.765f, true);
+        f.slider.setMouseDragSensitivity (180);
+        f.slider.setVelocityModeParameters (1.0, 1, 0.0, false, juce::ModifierKeys::shiftModifier);
+        // Box next to the knob: click it and type an exact value (e.g. 72, 72 %, 350 ms, 4.5 kHz).
+        f.slider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 66, 26);
         f.slider.setTooltip (fineTips[i]);
         f.label.setTooltip (fineTips[i]);
         f.attach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, fineIds[i], f.slider);
@@ -277,7 +289,7 @@ SpiralEditor::SpiralEditor (SpiralProcessor& p)
         addAndMakeVisible (f.slider);
     }
 
-    setSize (980, 640);
+    setSize (980, 612);
     timerCallback();
     startTimerHz (30);
 }
@@ -479,14 +491,14 @@ void SpiralEditor::resized()
     onRow.removeFromRight (10);
     onButton.setBounds (onRow);
 
-    // fine tuning: 2 columns x 3 rows
-    auto f = fineCard.reduced (16, 12);
+    // fine tuning: 6 knobs in a row, each with its value box to the right
+    auto f = fineCard.reduced (16, 10);
     fineTitle = f.removeFromTop (28);
-    const int colW = (f.getWidth() - 32) / 2;
+    const int colW = f.getWidth() / 6;
     for (int i = 0; i < 6; ++i)
     {
-        auto col = juce::Rectangle<int> (f.getX() + (i / 3) * (colW + 32), f.getY() + (i % 3) * 42, colW, 40);
-        fine[i].label.setBounds (col.removeFromLeft (110));
-        fine[i].slider.setBounds (col);
+        auto col = f.withX (f.getX() + i * colW).withWidth (colW).reduced (4, 0);
+        fine[i].label.setBounds (col.removeFromTop (20));
+        fine[i].slider.setBounds (col.removeFromTop (juce::jmin (col.getHeight(), 86)));
     }
 }
